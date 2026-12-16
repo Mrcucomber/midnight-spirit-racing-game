@@ -197,7 +197,8 @@ function routeCurve(s) {
 }
 
 function routeElevation(s) {
-  return 2.3 * Math.sin(s / 720) + 1.15 * Math.sin(s / 293 + 1.1) + 0.42 * Math.sin(s / 117 + 0.2);
+  // 保持水平路面：之前的多层正弦假坡度会让镜头和远处路面在高速下呈现波浪状起伏。
+  return 0;
 }
 
 function buildRoute() {
