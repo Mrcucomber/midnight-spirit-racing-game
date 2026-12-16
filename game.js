@@ -2042,7 +2042,8 @@ function drawBillboards(cam) {
     const rt = projectOn(q, lat + 4.4, 4.0 + b.h);
     if (!lb || !rb || !lt || !rt) continue;
     const w = Math.abs(rb.x - lb.x);
-    if (w < 3) continue;
+    // 等看板足够大、能完整显示文字时再整体出现；避免先画空面板、过几秒才补文字。
+    if (w < 24) continue;
     const fade = clamp(1 - (ds - 150) / 180, 0.32, 1);
     const alpha = fade;
     ctx.save();
@@ -2079,31 +2080,30 @@ function drawBillboards(cam) {
     ctx.stroke();
     ctx.globalAlpha = alpha;
 
-    if (w > 24) {
-      ctx.save();
-      ctx.clip();
-      const cx = (lb.x + rb.x + lt.x + rt.x) / 4;
-      const cy = (lb.y + rb.y + lt.y + rt.y) / 4;
-      const panelH = Math.abs(lb.y - lt.y);
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillStyle = b.color;
-      ctx.shadowColor = b.color;
-      ctx.shadowBlur = 16;
-      ctx.font = `700 ${clamp(panelH * 0.22, 7, 44)}px "Bahnschrift","Arial Narrow",sans-serif`;
-      ctx.fillText(b.text, cx, cy - panelH * 0.1);
-      ctx.shadowBlur = 0;
-      ctx.fillStyle = 'rgba(210,236,244,0.66)';
-      ctx.font = `500 ${clamp(panelH * 0.075, 4, 14)}px "Bahnschrift","Microsoft YaHei",sans-serif`;
-      ctx.fillText(b.sub, cx, cy + panelH * 0.19);
-      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(cx - w * 0.35, cy + panelH * 0.05);
-      ctx.lineTo(cx + w * 0.35, cy + panelH * 0.05);
-      ctx.stroke();
-      ctx.restore();
-    }
+    // 文字与面板必须同帧出现：不再等面板放大到某个宽度后才补画文字。
+    ctx.save();
+    ctx.clip();
+    const cx = (lb.x + rb.x + lt.x + rt.x) / 4;
+    const cy = (lb.y + rb.y + lt.y + rt.y) / 4;
+    const panelH = Math.abs(lb.y - lt.y);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = b.color;
+    ctx.shadowColor = b.color;
+    ctx.shadowBlur = 16;
+    ctx.font = `700 ${clamp(panelH * 0.22, 7, 44)}px "Bahnschrift","Arial Narrow",sans-serif`;
+    ctx.fillText(b.text, cx, cy - panelH * 0.1);
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(210,236,244,0.66)';
+    ctx.font = `500 ${clamp(panelH * 0.075, 4, 14)}px "Bahnschrift","Microsoft YaHei",sans-serif`;
+    ctx.fillText(b.sub, cx, cy + panelH * 0.19);
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(cx - w * 0.35, cy + panelH * 0.05);
+    ctx.lineTo(cx + w * 0.35, cy + panelH * 0.05);
+    ctx.stroke();
+    ctx.restore();
     // 顶部灯条
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -2152,7 +2152,8 @@ function drawGantries(cam) {
       const sr = projectOn(q, 4.4, 6.55);
       const stl = projectOn(q, -4.4, 8.25);
       const str = projectOn(q, 4.4, 8.25);
-      if (sl && sr && stl && str) {
+      if (sl && sr && stl && str && Math.abs(sr.x - sl.x) > 55) {
+        const signH = Math.max(1, Math.abs(sl.y - stl.y));
         ctx.beginPath();
         ctx.moveTo(sl.x, sl.y); ctx.lineTo(sr.x, sr.y);
         ctx.lineTo(str.x, str.y); ctx.lineTo(stl.x, stl.y);
@@ -2162,25 +2163,24 @@ function drawGantries(cam) {
         ctx.strokeStyle = 'rgba(147,255,207,0.7)';
         ctx.lineWidth = 1.2;
         ctx.stroke();
-        if (Math.abs(sr.x - sl.x) > 55) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.moveTo(sl.x, sl.y); ctx.lineTo(sr.x, sr.y);
-          ctx.lineTo(str.x, str.y); ctx.lineTo(stl.x, stl.y);
-          ctx.closePath();
-          ctx.clip();
-          const cx = (sl.x + sr.x) / 2;
-          const cy = (sl.y + str.y) / 2;
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = 'rgba(219,255,240,0.95)';
-          ctx.font = `700 ${clamp(Math.abs(sr.x - sl.x) * 0.045, 7, 30)}px "Microsoft YaHei","Bahnschrift",sans-serif`;
-          ctx.fillText('湾岸線  WANGAN', cx, cy - 5);
-          ctx.font = `500 ${clamp(Math.abs(sr.x - sl.x) * 0.025, 5, 17)}px "Bahnschrift",sans-serif`;
-          ctx.fillStyle = 'rgba(170,255,220,0.7)';
-          ctx.fillText('TOKYO  /  BAYSHORE  /  C1', cx, cy + 13);
-          ctx.restore();
-        }
+        // 面板和文字一起出现；字号、基线都跟随牌面高度，避免文字被裁切后像“上浮”一样慢慢露出来。
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(sl.x, sl.y); ctx.lineTo(sr.x, sr.y);
+        ctx.lineTo(str.x, str.y); ctx.lineTo(stl.x, stl.y);
+        ctx.closePath();
+        ctx.clip();
+        const cx = (sl.x + sr.x) / 2;
+        const cy = (sl.y + str.y) / 2;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(219,255,240,0.95)';
+        ctx.font = `700 ${clamp(signH * 0.5, 5.5, 18)}px "Microsoft YaHei","Bahnschrift",sans-serif`;
+        ctx.fillText('湾岸線  WANGAN', cx, cy - signH * 0.16);
+        ctx.font = `500 ${clamp(signH * 0.27, 3.4, 11)}px "Bahnschrift",sans-serif`;
+        ctx.fillStyle = 'rgba(170,255,220,0.7)';
+        ctx.fillText('TOKYO  /  BAYSHORE  /  C1', cx, cy + signH * 0.22);
+        ctx.restore();
       }
     }
     ctx.restore();
@@ -4073,5 +4073,3 @@ function init() {
 }
 
 init();
-
-
